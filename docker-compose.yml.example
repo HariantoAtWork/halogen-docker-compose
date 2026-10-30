@@ -39,10 +39,12 @@ services:
     devices:
       - /dev/kfd
       - /dev/dri
+      # NPU (amdxdna) — required on both NixOS and Alpine hosts.
       - /dev/accel/accel0
+    # Host-exported VIDEO_GID / RENDER_GID (do not hardcode; dual-boot shares this file).
     group_add:
-      - "${VIDEO_GID}"
-      - "${RENDER_GID}"
+      - "${VIDEO_GID:?set VIDEO_GID (host video group)}"
+      - "${RENDER_GID:?set RENDER_GID (host render group)}"
     ipc: host
     ulimits:
       memlock:

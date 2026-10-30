@@ -22,8 +22,11 @@
 #   ./dc.sh download && ./dc.sh restart
 #   # or: docker compose up -d --force-recreate
 #
-# GPU: VIDEO_GID / RENDER_GID are auto-detected; override with:
-#   VIDEO_GID=44 RENDER_GID=999 ./dc.sh up
+# GPU: export VIDEO_GID / RENDER_GID for compose group_add.
+# No OS detection — both NixOS and Alpine have groups named video/render;
+# getent returns this boot's GIDs (e.g. NixOS 26/303, Alpine 27/992).
+# Prefer already-exported host values; else getent; else DRM node ownership.
+# Override: VIDEO_GID=… RENDER_GID=… ./dc.sh up
 
 set -euo pipefail
 
@@ -68,19 +71,23 @@ cp_example() {
 
 export_gpu_gids() {
     if [ -z "${VIDEO_GID:-}" ]; then
-        VIDEO_GID="$(stat -c %g /dev/dri/card0 2>/dev/null \
-            || getent group video | cut -d: -f3 2>/dev/null \
-            || true)"
+        VIDEO_GID="$(getent group video 2>/dev/null | cut -d: -f3 || true)"
+    fi
+    if [ -z "${VIDEO_GID:-}" ]; then
+        _card="$(ls /dev/dri/card* 2>/dev/null | head -n1 || true)"
+        [ -n "$_card" ] && VIDEO_GID="$(stat -c %g "$_card" 2>/dev/null || true)"
+        unset _card
     fi
     if [ -z "${RENDER_GID:-}" ]; then
-        RENDER_GID="$(stat -c %g /dev/dri/renderD128 2>/dev/null \
-            || getent group render | cut -d: -f3 2>/dev/null \
-            || true)"
+        RENDER_GID="$(getent group render 2>/dev/null | cut -d: -f3 || true)"
     fi
-    [ -n "${VIDEO_GID:-}" ] || { echo "WARN: VIDEO_GID not detected; set it manually." >&2; }
-    [ -n "${RENDER_GID:-}" ] || { echo "WARN: RENDER_GID not detected; set it manually." >&2; }
+    if [ -z "${RENDER_GID:-}" ]; then
+        RENDER_GID="$(stat -c %g /dev/dri/renderD128 2>/dev/null || true)"
+    fi
+    [ -n "${VIDEO_GID:-}" ] || { echo "WARN: VIDEO_GID not detected; export it on the host." >&2; }
+    [ -n "${RENDER_GID:-}" ] || { echo "WARN: RENDER_GID not detected; export it on the host." >&2; }
     export VIDEO_GID RENDER_GID
-    echo "==> GPU gids: video=${VIDEO_GID:-?} render=${RENDER_GID:-?}"
+    echo "==> GPU gids: VIDEO_GID=${VIDEO_GID:-?} RENDER_GID=${RENDER_GID:-?}"
 }
 
 format_elapsed() {

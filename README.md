@@ -7,14 +7,20 @@ Weights are pulled by a one-shot `model-download` service; `halogen` starts only
 ## Requirements
 
 - Docker Compose v2
-- AMD GPU devices: `/dev/kfd`, `/dev/dri` (and `/dev/accel/accel0` when present)
+- AMD GPU devices: `/dev/kfd`, `/dev/dri`, and `/dev/accel/accel0` (host `amdxdna`)
+- Host XRT NPU plugin at `/opt/xilinx/xrt/lib/libxrt_driver_xdna.so.2`
+- `VIDEO_GID` / `RENDER_GID` from the host (works for **NixOS and Alpine** dual-boot):
+  - NixOS: `environment.sessionVariables`
+  - Alpine: `/etc/shell/gpu-gids.sh`
+  - `./dc.sh` falls back to `getent` if unset
 - Optional: `HF_TOKEN` in `.env` if Hugging Face needs auth for the repos you use
 
-`VIDEO_GID` / `RENDER_GID` are detected by `./dc.sh` when you use that helper; override if needed:
-
 ```bash
-VIDEO_GID=44 RENDER_GID=999 ./dc.sh up
+docker compose up -d          # needs VIDEO_GID/RENDER_GID in the environment
+./dc.sh up                    # exports them if missing, then waits until ready
 ```
+
+Alpine NPU kernel notes: `host/ALPINE-STRIX-HALO.md`.
 
 ## Quick start
 
