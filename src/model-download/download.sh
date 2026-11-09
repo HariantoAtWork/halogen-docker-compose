@@ -5,9 +5,11 @@
 # token (newlines inside a quoted .env value are fine). artifact is either:
 #   - a single Hub path (e.g. qwen38-flash-next-ngram.hgn)
 #   - include:GLOB   → hf download --include GLOB (e.g. include:tokenizer/*)
+#   - into:DIRNAME   → whole Hub repo into /workspace/models/DIRNAME
+#                      (for BYO NPU chat like LiquidAI/LFM3-1.7B)
 #
-# Everything lands flat under /workspace/models so the Halogen server can
-# find companions beside HALOGEN_CHECKPOINT.
+# Flash companions land flat under /workspace/models so Halogen can find
+# them beside HALOGEN_CHECKPOINT. into: keeps a subdirectory tree.
 set -eu
 
 export HF_HUB_DISABLE_PROGRESS_BARS=0
@@ -69,6 +71,26 @@ for spec in "$@"; do
 			--repo-type model \
 			--include "$glob" \
 			--local-dir "$dest" \
+			--format human
+		;;
+	into:*)
+		dirname=${artifact#into:}
+		# Refuse path traversal — keep downloads under models/.
+		case "$dirname" in
+		""|*/*|..|.*)
+			echo "bad into: dirname [$i/$total]: expected into:DIRNAME (single directory)" >&2
+			exit 1
+			;;
+		esac
+		target="$dest/$dirname"
+		mkdir -p "$target"
+		echo "    → subdirectory $target"
+		hf_progress download "$repo" \
+			--revision "$rev" \
+			--repo-type model \
+			--local-dir "$target" \
+			--exclude "assets/*" \
+			--exclude ".eval_results/*" \
 			--format human
 		;;
 	*)

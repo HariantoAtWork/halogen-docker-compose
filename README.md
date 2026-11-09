@@ -79,5 +79,6 @@ Plain Compose works too: `docker compose up -d` runs `model-download`, then star
 ## Notes
 
 - Weights live in `./models/` (gitignored). Re-runs of the downloader skip files that are already present.
-- NPU sidecars are controlled by `HALOGEN_NPU_MODELS` (empty = Flash only). With `HALOGEN_DOWNLOAD` set, NPU pieces can still fetch on first server start.
+- NPU sidecars are controlled by `HALOGEN_NPU_MODELS` (empty = Flash only). With `HALOGEN_DOWNLOAD` set, stock NPU pieces can still fetch on first server start.
+- **NPU tool-calling chat:** add LiquidAI `LFM3-1.7B` via `LiquidAI/LFM3-1.7B|main|into:LFM3-1.7B` in `HF_DOWNLOAD_SPECS`, then include `/models/LFM3-1.7B` and `/models/LFM3-1.7B:fast` in `HALOGEN_NPU_MODELS`. `qwen3.5-2b` stays text-only.
 - Default host port: `8731` (`HALOGEN_HOST_PORT`).
