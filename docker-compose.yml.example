@@ -27,7 +27,7 @@ services:
       TERM: ${TERM:-xterm-256color}
 
   halogen:
-    image: ghcr.io/peonist-ai/halogen-flash-server:${HALOGEN_IMAGE_TAG:-0.20.0}
+    image: ghcr.io/peonist-ai/halogen-flash-server:${HALOGEN_IMAGE_TAG:-0.20.1}
     container_name: halogen
     restart: unless-stopped
     depends_on:
