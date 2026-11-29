@@ -1,0 +1,8 @@
+{
+  "name": "halogen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "halo": "bun run src/halo-config/index.ts"
+  }
+}

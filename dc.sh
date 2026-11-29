@@ -13,6 +13,7 @@
 #   ./dc.sh logs [service ...]      tail logs (default: halogen)
 #   ./dc.sh config                  print merged compose config
 #   ./dc.sh build [service ...]     build images (default: model-download)
+#   ./dc.sh halo                    interactive Halogen .env picker (bun)
 #
 # First-time / after wiping ./models:
 #   ./dc.sh init && ./dc.sh up
@@ -35,7 +36,7 @@ cd "$(dirname "$0")"
 COMPOSE="docker compose"
 
 usage() {
-    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 compose_main() {
@@ -188,6 +189,13 @@ case "${cmd}" in
         export_gpu_gids
         mapfile -t MAIN < <(compose_main)
         ${COMPOSE} "${MAIN[@]}" config
+        ;;
+    halo)
+        if ! command -v bun >/dev/null 2>&1; then
+            echo "bun is required for ./dc.sh halo" >&2
+            exit 1
+        fi
+        exec bun run src/halo-config/index.ts
         ;;
     ""|-h|--help|help)
         usage

@@ -60,6 +60,11 @@ services:
       HALOGEN_VISION_TOWER: ${HALOGEN_VISION_TOWER:-}
       HALOGEN_NPU_MODELS: ${HALOGEN_NPU_MODELS:-}
       HALOGEN_MODEL_ID: ${HALOGEN_MODEL_ID:-halogen}
+      HALOGEN_CTX: ${HALOGEN_CTX:-262144}
+      HALOGEN_ROPE_YARN: ${HALOGEN_ROPE_YARN:-}
+      # Shared KV pool (memory) and concurrent generate slots (latency policy).
+      HALOGEN_KV_POOL_POSITIONS: ${HALOGEN_KV_POOL_POSITIONS:-524288}
+      HALOGEN_KV_SLOTS: ${HALOGEN_KV_SLOTS:-4}
     volumes:
       - "${MODELS_DIR:-./models}:/models"
       - /opt/xilinx:/opt/xilinx:ro
