@@ -10,46 +10,16 @@ export type ProfileId =
   | "QUAT_V2"
   | "QUAT_HT43";
 
-export type ContextId = "262k" | "512k" | "1M";
-
 export type HaloConfig = {
   profile: ProfileId;
   vision: boolean;
-  context: ContextId;
   /**
    * Shared KV pool as N × native 262k positions (HALOGEN_KV_POOL_POSITIONS).
+   * Per-request HALOGEN_CTX stays native 262k (no YaRN in the picker).
    * Slots (HALOGEN_KV_SLOTS) are admission concurrency; default 4.
    */
   rows: number;
   slots: number;
-};
-
-export type ContextPreset = {
-  id: ContextId;
-  label: string;
-  ctx: number;
-  ropeYarn: string;
-};
-
-export const CONTEXT_PRESETS: Record<ContextId, ContextPreset> = {
-  "262k": {
-    id: "262k",
-    label: "262k native",
-    ctx: NATIVE_CTX,
-    ropeYarn: "1",
-  },
-  "512k": {
-    id: "512k",
-    label: "512k (YaRN ×2)",
-    ctx: NATIVE_CTX * 2,
-    ropeYarn: "2",
-  },
-  "1M": {
-    id: "1M",
-    label: "1M (YaRN ×4)",
-    ctx: NATIVE_CTX * 4,
-    ropeYarn: "4",
-  },
 };
 
 const PEONIST_REPO = "peonist-ai/halogen-qwen3.8-flash-next";
@@ -156,12 +126,6 @@ export function profileFromCheckpoint(checkpoint: string): ProfileId {
   return "PEONIST_V2";
 }
 
-export function contextIdFromCtx(ctx: number): ContextId {
-  if (ctx >= NATIVE_CTX * 4) return "1M";
-  if (ctx >= NATIVE_CTX * 2) return "512k";
-  return "262k";
-}
-
 /** Pool positions → row count (nearest whole native contexts, min 1). */
 export function rowsFromPool(pool: number): number {
   if (!Number.isFinite(pool) || pool <= 0) return 2;
@@ -219,7 +183,6 @@ function setDownloadSpecs(text: string, lines: string[]): string {
 export function parseHaloConfig(envText: string): HaloConfig {
   const checkpoint = getActiveValue(envText, "HALOGEN_CHECKPOINT");
   const visionTower = getActiveValue(envText, "HALOGEN_VISION_TOWER");
-  const ctxRaw = Number(getActiveValue(envText, "HALOGEN_CTX")) || NATIVE_CTX;
   const poolRaw = Number(getActiveValue(envText, "HALOGEN_KV_POOL_POSITIONS"));
   const slotsRaw = Number(getActiveValue(envText, "HALOGEN_KV_SLOTS"));
   const rows = rowsFromPool(
@@ -230,7 +193,6 @@ export function parseHaloConfig(envText: string): HaloConfig {
   return {
     profile: profileFromCheckpoint(checkpoint),
     vision: Boolean(visionTower && visionTower.length > 0),
-    context: contextIdFromCtx(ctxRaw),
     rows,
     slots,
   };
@@ -247,7 +209,6 @@ export async function writeHaloConfig(
   const path = join(root, ".env");
   let text = await readFile(path, "utf8");
   const profile = getProfile(cfg.profile);
-  const preset = CONTEXT_PRESETS[cfg.context];
   const specs = profile.specs(cfg.vision);
 
   text = setDownloadSpecs(text, specs);
@@ -259,8 +220,9 @@ export async function writeHaloConfig(
     cfg.vision ? VISION_PATH : "",
   );
   text = setActiveValue(text, "HALOGEN_MODEL_ID", profile.modelId);
-  text = setActiveValue(text, "HALOGEN_CTX", String(preset.ctx));
-  text = setActiveValue(text, "HALOGEN_ROPE_YARN", preset.ropeYarn);
+  // Picker owns Rows (pool), not YaRN context: always native per-request CTX.
+  text = setActiveValue(text, "HALOGEN_CTX", String(NATIVE_CTX));
+  text = setActiveValue(text, "HALOGEN_ROPE_YARN", "1");
   text = setActiveValue(
     text,
     "HALOGEN_KV_POOL_POSITIONS",
@@ -273,7 +235,6 @@ export async function writeHaloConfig(
 
 export function summaryLine(cfg: HaloConfig): string {
   const profile = getProfile(cfg.profile);
-  const preset = CONTEXT_PRESETS[cfg.context];
   const pool = poolFromRows(cfg.rows);
-  return `${profile.label} · vision ${cfg.vision ? "on" : "off"} · ${preset.label} · ${cfg.rows}×262k pool (${pool}) · slots ${cfg.slots}`;
+  return `${profile.label} · vision ${cfg.vision ? "on" : "off"} · ${cfg.rows}×262k pool (${pool}) · slots ${cfg.slots}`;
 }

@@ -4,6 +4,7 @@
  * Usage: ./dc.sh halo   or: bun run halo
  *
  * Rows = shared KV pool as N × 262k (HALOGEN_KV_POOL_POSITIONS).
+ * Per-request context stays native 262k (hand-edit .env for YaRN).
  * Slots = conversations generating at once (HALOGEN_KV_SLOTS).
  */
 import { createInterface } from "node:readline/promises";
@@ -12,7 +13,6 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
-  CONTEXT_PRESETS,
   getProfile,
   NATIVE_CTX,
   parseHaloConfig,
@@ -22,7 +22,6 @@ import {
   suggestedSlots,
   summaryLine,
   writeHaloConfig,
-  type ContextId,
   type HaloConfig,
   type ProfileId,
 } from "./env-io.ts";
@@ -59,25 +58,23 @@ async function pickFromList<T extends string>(
 
 function printHeader(cfg: HaloConfig): void {
   const profile = getProfile(cfg.profile);
-  const preset = CONTEXT_PRESETS[cfg.context];
   const pool = poolFromRows(cfg.rows);
   console.log("");
   console.log("══════════════════════════════════════════");
   console.log("Halogen");
   console.log(`  Profile    ${profile.label}`);
   console.log(`  Vision     ${cfg.vision ? "on" : "off"}`);
-  console.log(`  Context    ${preset.label} (ROPE_YARN=${preset.ropeYarn})`);
+  console.log(`  Context    ${NATIVE_CTX} native (fixed; YaRN = hand-edit)`);
   console.log(`  Rows       ${cfg.rows} × ${NATIVE_CTX}  (pool ${pool})`);
   console.log(`  Slots      ${cfg.slots} generating at once`);
   console.log(`  Checkpoint ${profile.checkpoint}`);
   console.log("══════════════════════════════════════════");
   console.log("1) Profile");
   console.log("2) Vision");
-  console.log("3) Context");
-  console.log("4) Rows (KV pool)");
-  console.log("5) Slots");
-  console.log("6) Write .env");
-  console.log("7) Write + apply (download + restart)");
+  console.log("3) Rows (KV pool)");
+  console.log("4) Slots");
+  console.log("5) Write .env");
+  console.log("6) Write + apply (download + restart)");
   console.log("q) Quit");
 }
 
@@ -155,21 +152,6 @@ async function main(): Promise<void> {
           break;
         }
         case "3": {
-          const ids = Object.keys(CONTEXT_PRESETS) as ContextId[];
-          const next = await pickFromList(
-            rl,
-            "Per-request context (YaRN when past native 262k)",
-            ids.map((id) => ({
-              id,
-              label: `${CONTEXT_PRESETS[id].label}  [CTX=${CONTEXT_PRESETS[id].ctx}]`,
-            })),
-            cfg.context,
-          );
-          cfg = { ...cfg, context: next };
-          console.log(`Context → ${CONTEXT_PRESETS[next].label}`);
-          break;
-        }
-        case "4": {
           const presetIds = new Set(["1", "2", "3", "4"]);
           const currentId = presetIds.has(String(cfg.rows))
             ? String(cfg.rows)
@@ -212,7 +194,7 @@ async function main(): Promise<void> {
           );
           break;
         }
-        case "5": {
+        case "4": {
           const presetIds = new Set(["2", "4", "8", "16"]);
           const currentId = presetIds.has(String(cfg.slots))
             ? String(cfg.slots)
@@ -250,10 +232,10 @@ async function main(): Promise<void> {
           console.log(`Slots → ${cfg.slots}`);
           break;
         }
-        case "6":
+        case "5":
           await writeAndApply(cfg, false);
           break;
-        case "7":
+        case "6":
           await writeAndApply(cfg, true);
           break;
         default:
