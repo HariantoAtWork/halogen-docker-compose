@@ -30,13 +30,14 @@ const QUAT_VISION_REV = "e053f488b120b99ed2525e6ac99f68c51b3b6179";
 const LFM3_SPEC = "LiquidAI/LFM3-1.7B|main|into:LFM3-1.7B";
 const VISION_FILE = "qwen38-flash-next-vision.hgn";
 const VISION_PATH = `/models/${VISION_FILE}`;
+/** Stable OpenAI `model` id for clients; checkpoint switches stay behind this alias. */
+export const MODEL_ALIAS = "halogen";
 
 export type ProfileDef = {
   id: ProfileId;
   label: string;
   download: string;
   checkpoint: string;
-  modelId: string;
   /** Spec lines without trailing newline; vision line may be omitted. */
   specs: (vision: boolean) => string[];
 };
@@ -47,7 +48,6 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     label: "peonist stock v2",
     download: PEONIST_REPO,
     checkpoint: "/models/qwen38-flash-next-v2.hgn",
-    modelId: "halogen-v2",
     specs: (vision) => [
       `${PEONIST_REPO}|main|qwen38-flash-next-v2.hgn`,
       `${PEONIST_REPO}|main|qwen38-flash-next-ngram.hgn`,
@@ -61,7 +61,6 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     label: "peonist stock HT43",
     download: PEONIST_REPO,
     checkpoint: "/models/qwen38-flash-next-ht43.hgn",
-    modelId: "halogen-ht43",
     specs: (vision) => [
       `${PEONIST_REPO}|main|qwen38-flash-next-ht43.hgn`,
       `${PEONIST_REPO}|main|qwen38-flash-next-ngram.hgn`,
@@ -75,7 +74,6 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     label: "Quat3rnion v2 abliterated",
     download: QUAT_REPO,
     checkpoint: "/models/qwen38-flash-next-v2-abliterated.hgn",
-    modelId: "halogen-v2-abliterated",
     specs: (vision) => [
       `${QUAT_REPO}|main|qwen38-flash-next-v2-abliterated.hgn`,
       `${PEONIST_REPO}|${QUAT_NGRAM_REV}|qwen38-flash-next-ngram.hgn`,
@@ -91,7 +89,6 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     label: "Quat3rnion HT43 abliterated",
     download: QUAT_REPO,
     checkpoint: "/models/qwen38-flash-next-ht43-abliterated.hgn",
-    modelId: "halogen-ht43-abliterated",
     specs: (vision) => [
       `${QUAT_REPO}|main|qwen38-flash-next-ht43-abliterated.hgn`,
       `${PEONIST_REPO}|${QUAT_NGRAM_REV}|qwen38-flash-next-ngram.hgn`,
@@ -219,7 +216,7 @@ export async function writeHaloConfig(
     "HALOGEN_VISION_TOWER",
     cfg.vision ? VISION_PATH : "",
   );
-  text = setActiveValue(text, "HALOGEN_MODEL_ID", profile.modelId);
+  text = setActiveValue(text, "HALOGEN_MODEL_ID", MODEL_ALIAS);
   // Picker owns Rows (pool), not YaRN context: always native per-request CTX.
   text = setActiveValue(text, "HALOGEN_CTX", String(NATIVE_CTX));
   text = setActiveValue(text, "HALOGEN_ROPE_YARN", "1");

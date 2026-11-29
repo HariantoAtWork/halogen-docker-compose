@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   getProfile,
+  MODEL_ALIAS,
   NATIVE_CTX,
   parseHaloConfig,
   poolFromRows,
@@ -63,6 +64,7 @@ function printHeader(cfg: HaloConfig): void {
   console.log("══════════════════════════════════════════");
   console.log("Halogen");
   console.log(`  Profile    ${profile.label}`);
+  console.log(`  Model      ${MODEL_ALIAS} (stable alias)`);
   console.log(`  Vision     ${cfg.vision ? "on" : "off"}`);
   console.log(`  Context    ${NATIVE_CTX} native (fixed; YaRN = hand-edit)`);
   console.log(`  Rows       ${cfg.rows} × ${NATIVE_CTX}  (pool ${pool})`);
