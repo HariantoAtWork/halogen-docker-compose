@@ -57,6 +57,10 @@ services:
       # tokenizer — Quat3rnion does not publish those companions.
       HALOGEN_DOWNLOAD: ${HALOGEN_DOWNLOAD:-}
       HALOGEN_CHECKPOINT: ${HALOGEN_CHECKPOINT:?set HALOGEN_CHECKPOINT}
+      # Empty = auto-pick beside checkpoint; Quat Qwen4 sets the IQ4_NL table path.
+      HALOGEN_NGRAM_TABLE: ${HALOGEN_NGRAM_TABLE:-}
+      # Empty = server default; `none` = embedded MTP only (Quat Qwen4 recommended).
+      HALOGEN_CK_OVERLAY: ${HALOGEN_CK_OVERLAY:-}
       HALOGEN_VISION_TOWER: ${HALOGEN_VISION_TOWER:-}
       HALOGEN_NPU_MODELS: ${HALOGEN_NPU_MODELS:-}
       HALOGEN_MODEL_ID: ${HALOGEN_MODEL_ID:-halogen}

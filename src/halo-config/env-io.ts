@@ -16,6 +16,7 @@ export type ProfileId =
   | "PEONIST_QWEN4_HT4"
   | "PEONIST_V2"
   | "PEONIST_HT43"
+  | "QUAT_QWEN4_HT4_ABLITERATED"
   | "QUAT_V2"
   | "QUAT_HT43";
 
@@ -32,14 +33,17 @@ export type HaloConfig = {
 };
 
 const QWEN4_REPO = "peonist-ai/halogen-qwen4-35b-a3b-ht4";
+const QWEN4_ABL_REPO = "Quat3rnion/Qwen4-35B-A3B-abliterated-Halogen";
 const PEONIST_REPO = "peonist-ai/halogen-qwen3.8-flash-next";
 const QUAT_REPO = "Quat3rnion/halogen-qwen3.8-flash-next-v2-abliterated";
-/** Pinned peonist companions used beside Quat3rnion trunks. */
+/** Pinned peonist companions used beside Quat3rnion Flash-Next trunks. */
 const QUAT_NGRAM_REV = "5cc17cea1a10b502b4a5db41d8d2b1a0f22dba26";
 const QUAT_VISION_REV = "e053f488b120b99ed2525e6ac99f68c51b3b6179";
 const LFM3_SPEC = "LiquidAI/LFM3-1.7B|main|into:LFM3-1.7B";
 const QWEN38_VISION_FILE = "qwen38-flash-next-vision.hgn";
 const QWEN4_VISION_FILE = "qwen4-35b-a3b-vision.hgn";
+const QWEN4_ABL_CK = "qwen4-35b-a3b-ht4-abliterated-mtp1207.hgn";
+const QWEN4_ABL_NGRAM = "qwen4-35b-a3b-iq4nl-ngram.hgn";
 /** Stable OpenAI `model` id for clients; checkpoint switches stay behind this alias. */
 export const MODEL_ALIAS = "halogen";
 
@@ -55,6 +59,16 @@ export type ProfileDef = {
    * Qwen3.8 uses a path; Qwen4 uses the flag `1` (tower file beside checkpoint).
    */
   visionEnv: string;
+  /**
+   * Explicit n-gram table path, or empty to let the server auto-pick beside the checkpoint.
+   * Quat Qwen4 uses the IQ4_NL table (not the default FP8G sibling name).
+   */
+  ngramTable: string;
+  /**
+   * Draft-head overlay: empty = server default; `none` = embedded MTP only
+   * (Quat Qwen4 recommended — avoids picking up a Peonist drafter-v2 in ./models).
+   */
+  ckOverlay: string;
   /** Spec lines without trailing newline; vision line may be omitted. */
   specs: (vision: boolean) => string[];
 };
@@ -66,8 +80,9 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     download: QWEN4_REPO,
     checkpoint: "/models/qwen4-35b-a3b-ht4.hgn",
     nativeCtx: CTX_1M,
-    // Server expects the flag `1`; file must sit beside the checkpoint.
     visionEnv: "1",
+    ngramTable: "",
+    ckOverlay: "",
     specs: (vision) => [
       `${QWEN4_REPO}|main|qwen4-35b-a3b-ht4.hgn`,
       `${QWEN4_REPO}|main|qwen4-35b-a3b-ht4-ngram.hgn`,
@@ -84,6 +99,8 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     checkpoint: "/models/qwen38-flash-next-v2.hgn",
     nativeCtx: CTX_262K,
     visionEnv: `/models/${QWEN38_VISION_FILE}`,
+    ngramTable: "",
+    ckOverlay: "",
     specs: (vision) => [
       `${PEONIST_REPO}|main|qwen38-flash-next-v2.hgn`,
       `${PEONIST_REPO}|main|qwen38-flash-next-ngram.hgn`,
@@ -99,11 +116,31 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     checkpoint: "/models/qwen38-flash-next-ht43.hgn",
     nativeCtx: CTX_262K,
     visionEnv: `/models/${QWEN38_VISION_FILE}`,
+    ngramTable: "",
+    ckOverlay: "",
     specs: (vision) => [
       `${PEONIST_REPO}|main|qwen38-flash-next-ht43.hgn`,
       `${PEONIST_REPO}|main|qwen38-flash-next-ngram.hgn`,
       ...(vision ? [`${PEONIST_REPO}|main|${QWEN38_VISION_FILE}`] : []),
       `${PEONIST_REPO}|main|include:tokenizer/*`,
+      LFM3_SPEC,
+    ],
+  },
+  QUAT_QWEN4_HT4_ABLITERATED: {
+    id: "QUAT_QWEN4_HT4_ABLITERATED",
+    label: "Quat Qwen4 HT4 abliterated IQ4_NL+MTP (native 1M)",
+    download: QWEN4_ABL_REPO,
+    checkpoint: `/models/${QWEN4_ABL_CK}`,
+    nativeCtx: CTX_1M,
+    visionEnv: "1",
+    // Recommended Quat pack: IQ4_NL table + embedded MTP 1207 (no overlay head).
+    ngramTable: `/models/${QWEN4_ABL_NGRAM}`,
+    ckOverlay: "none",
+    specs: (vision) => [
+      `${QWEN4_ABL_REPO}|main|${QWEN4_ABL_CK}`,
+      `${QWEN4_ABL_REPO}|main|${QWEN4_ABL_NGRAM}`,
+      ...(vision ? [`${QWEN4_ABL_REPO}|main|${QWEN4_VISION_FILE}`] : []),
+      `${QWEN4_ABL_REPO}|main|include:tokenizer/*`,
       LFM3_SPEC,
     ],
   },
@@ -114,6 +151,8 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     checkpoint: "/models/qwen38-flash-next-v2-abliterated.hgn",
     nativeCtx: CTX_262K,
     visionEnv: `/models/${QWEN38_VISION_FILE}`,
+    ngramTable: "",
+    ckOverlay: "",
     specs: (vision) => [
       `${QUAT_REPO}|main|qwen38-flash-next-v2-abliterated.hgn`,
       `${PEONIST_REPO}|${QUAT_NGRAM_REV}|qwen38-flash-next-ngram.hgn`,
@@ -131,6 +170,8 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     checkpoint: "/models/qwen38-flash-next-ht43-abliterated.hgn",
     nativeCtx: CTX_262K,
     visionEnv: `/models/${QWEN38_VISION_FILE}`,
+    ngramTable: "",
+    ckOverlay: "",
     specs: (vision) => [
       `${QUAT_REPO}|main|qwen38-flash-next-ht43-abliterated.hgn`,
       `${PEONIST_REPO}|${QUAT_NGRAM_REV}|qwen38-flash-next-ngram.hgn`,
@@ -147,6 +188,7 @@ export const PROFILE_ORDER: ProfileId[] = [
   "PEONIST_QWEN4_HT4",
   "PEONIST_V2",
   "PEONIST_HT43",
+  "QUAT_QWEN4_HT4_ABLITERATED",
   "QUAT_V2",
   "QUAT_HT43",
 ];
@@ -157,6 +199,14 @@ export function getProfile(id: ProfileId): ProfileDef {
 
 export function profileFromCheckpoint(checkpoint: string): ProfileId {
   const base = checkpoint.split("/").pop() ?? checkpoint;
+  if (
+    base.includes("abliterated") &&
+    (base.includes("qwen4") ||
+      base.includes("35b-a3b") ||
+      base.includes("mtp1207"))
+  ) {
+    return "QUAT_QWEN4_HT4_ABLITERATED";
+  }
   if (base.includes("qwen4") || base.includes("35b-a3b")) {
     return "PEONIST_QWEN4_HT4";
   }
@@ -272,6 +322,8 @@ export async function writeHaloConfig(
   text = setActiveValue(text, "HALOGEN_IMAGE_TAG", HALOGEN_IMAGE_TAG);
   text = setActiveValue(text, "HALOGEN_DOWNLOAD", profile.download);
   text = setActiveValue(text, "HALOGEN_CHECKPOINT", profile.checkpoint);
+  text = setActiveValue(text, "HALOGEN_NGRAM_TABLE", profile.ngramTable);
+  text = setActiveValue(text, "HALOGEN_CK_OVERLAY", profile.ckOverlay);
   text = setActiveValue(
     text,
     "HALOGEN_VISION_TOWER",
