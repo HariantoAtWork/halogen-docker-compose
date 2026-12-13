@@ -53,13 +53,13 @@ Exactly **one** profile block in `.env` should be active (see `.env.example`). P
 
 | Set | Description |
 |-----|-------------|
-| **A** | peonist Qwen4-35B-A3B HT4 (default; needs image `0.22+`, currently `0.23.4`) |
-| **B** | peonist Qwen3.8 Flash Next stock v2 |
-| **C** | peonist Qwen3.8 HT43 (smaller) |
-| **D** | Quat3rnion v2 abliterated (+ peonist companions) |
-| **E** | Quat3rnion HT43 abliterated (experimental) |
+| **A** | peonist Qwen4-35B-A3B HT4 (default; native **1M** context, image `0.22+` / `0.23.4`) |
+| **B** | peonist Qwen3.8 Flash Next stock v2 (native 262k) |
+| **C** | peonist Qwen3.8 HT43 (smaller; native 262k) |
+| **D** | Quat3rnion v2 abliterated (+ peonist companions; native 262k) |
+| **E** | Quat3rnion HT43 abliterated (experimental; native 262k) |
 
-Qwen4 vision uses `HALOGEN_VISION_TOWER=1` (tower file beside the checkpoint). Qwen3.8 still uses a `/models/…-vision.hgn` path.
+Each profile owns its native `HALOGEN_CTX`; `./dc.sh halo` never enables YaRN. Qwen4 vision uses `HALOGEN_VISION_TOWER=1` (tower file beside the checkpoint). Qwen3.8 still uses a `/models/…-vision.hgn` path. Rows size the KV pool as N × that profile's native context.
 
 To switch by hand: comment out the active block, uncomment another, then:
 

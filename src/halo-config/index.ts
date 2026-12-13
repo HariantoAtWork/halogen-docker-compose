@@ -3,8 +3,9 @@
  * Halogen Flash profile picker — manages HALOGEN_* / HF_DOWNLOAD_SPECS in .env.
  * Usage: ./dc.sh halo   or: bun run halo
  *
- * Rows = shared KV pool as N × 262k (HALOGEN_KV_POOL_POSITIONS).
- * Per-request context stays native 262k (hand-edit .env for YaRN).
+ * Each profile carries its own native context (Qwen4 = 1M, Flash-Next = 262k).
+ * Rows = shared KV pool as N × that native context (HALOGEN_KV_POOL_POSITIONS).
+ * YaRN is never written by the picker (hand-edit only for Flash-Next 1M).
  * Slots = conversations generating at once (HALOGEN_KV_SLOTS).
  */
 import { createInterface } from "node:readline/promises";
@@ -13,14 +14,15 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
+  formatCtx,
   getProfile,
   HALOGEN_IMAGE_TAG,
   MODEL_ALIAS,
-  NATIVE_CTX,
   parseHaloConfig,
   poolFromRows,
   PROFILE_ORDER,
   readEnvFile,
+  rowsFromPool,
   suggestedSlots,
   summaryLine,
   writeHaloConfig,
@@ -60,7 +62,8 @@ async function pickFromList<T extends string>(
 
 function printHeader(cfg: HaloConfig): void {
   const profile = getProfile(cfg.profile);
-  const pool = poolFromRows(cfg.rows);
+  const unit = formatCtx(profile.nativeCtx);
+  const pool = poolFromRows(cfg.rows, profile.nativeCtx);
   console.log("");
   console.log("══════════════════════════════════════════");
   console.log("Halogen");
@@ -68,8 +71,8 @@ function printHeader(cfg: HaloConfig): void {
   console.log(`  Model      ${MODEL_ALIAS} (stable alias)`);
   console.log(`  Image      ${HALOGEN_IMAGE_TAG}`);
   console.log(`  Vision     ${cfg.vision ? `on (${profile.visionEnv})` : "off"}`);
-  console.log(`  Context    ${NATIVE_CTX} native (fixed; YaRN = hand-edit)`);
-  console.log(`  Rows       ${cfg.rows} × ${NATIVE_CTX}  (pool ${pool})`);
+  console.log(`  Context    ${unit} native (${profile.nativeCtx}; no YaRN)`);
+  console.log(`  Rows       ${cfg.rows} × ${unit}  (pool ${pool})`);
   console.log(`  Slots      ${cfg.slots} generating at once`);
   console.log(`  Checkpoint ${profile.checkpoint}`);
   console.log("══════════════════════════════════════════");
@@ -146,8 +149,17 @@ async function main(): Promise<void> {
             }),
             cfg.profile,
           );
-          cfg = { ...cfg, profile: next as ProfileId };
-          console.log(`Profile → ${getProfile(cfg.profile).label}`);
+          const oldPool = poolFromRows(
+            cfg.rows,
+            getProfile(cfg.profile).nativeCtx,
+          );
+          const nativeCtx = getProfile(next as ProfileId).nativeCtx;
+          const rows = rowsFromPool(oldPool, nativeCtx);
+          const slots = suggestedSlots(rows);
+          cfg = { ...cfg, profile: next as ProfileId, rows, slots };
+          console.log(
+            `Profile → ${getProfile(cfg.profile).label}; rows → ${rows}×${formatCtx(nativeCtx)} (pool ${poolFromRows(rows, nativeCtx)})`,
+          );
           break;
         }
         case "2": {
@@ -156,18 +168,20 @@ async function main(): Promise<void> {
           break;
         }
         case "3": {
+          const nativeCtx = getProfile(cfg.profile).nativeCtx;
+          const unit = formatCtx(nativeCtx);
           const presetIds = new Set(["1", "2", "3", "4"]);
           const currentId = presetIds.has(String(cfg.rows))
             ? String(cfg.rows)
             : "custom";
           const next = await pickFromList(
             rl,
-            "KV pool rows (HALOGEN_KV_POOL_POSITIONS = rows × 262144)",
+            `KV pool rows (HALOGEN_KV_POOL_POSITIONS = rows × ${nativeCtx})`,
             [
-              { id: "1", label: "1 × 262k (one full conversation)" },
-              { id: "2", label: "2 × 262k (default pool)" },
-              { id: "3", label: "3 × 262k" },
-              { id: "4", label: "4 × 262k (= 1M pool)" },
+              { id: "1", label: `1 × ${unit} (one full conversation)` },
+              { id: "2", label: `2 × ${unit}` },
+              { id: "3", label: `3 × ${unit}` },
+              { id: "4", label: `4 × ${unit}` },
               {
                 id: "custom",
                 label: `custom${currentId === "custom" ? ` (now ${cfg.rows})` : ""}`,
@@ -194,7 +208,7 @@ async function main(): Promise<void> {
           const slots = suggestedSlots(rows);
           cfg = { ...cfg, rows, slots };
           console.log(
-            `Rows → ${rows} (pool ${poolFromRows(rows)}); slots suggested ${slots}`,
+            `Rows → ${rows} (pool ${poolFromRows(rows, nativeCtx)}); slots suggested ${slots}`,
           );
           break;
         }
