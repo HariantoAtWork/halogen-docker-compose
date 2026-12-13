@@ -1,10 +1,14 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-/** Trained / native context ceiling for Qwen3.8-Flash-Next. */
+/** Trained / native context ceiling for current Flash checkpoints. */
 export const NATIVE_CTX = 262144;
 
+/** Server image that serves Qwen4 HT4 and Qwen3.8 Flash Next. */
+export const HALOGEN_IMAGE_TAG = "0.23.4";
+
 export type ProfileId =
+  | "PEONIST_QWEN4_HT4"
   | "PEONIST_V2"
   | "PEONIST_HT43"
   | "QUAT_V2"
@@ -22,14 +26,15 @@ export type HaloConfig = {
   slots: number;
 };
 
+const QWEN4_REPO = "peonist-ai/halogen-qwen4-35b-a3b-ht4";
 const PEONIST_REPO = "peonist-ai/halogen-qwen3.8-flash-next";
 const QUAT_REPO = "Quat3rnion/halogen-qwen3.8-flash-next-v2-abliterated";
 /** Pinned peonist companions used beside Quat3rnion trunks. */
 const QUAT_NGRAM_REV = "5cc17cea1a10b502b4a5db41d8d2b1a0f22dba26";
 const QUAT_VISION_REV = "e053f488b120b99ed2525e6ac99f68c51b3b6179";
 const LFM3_SPEC = "LiquidAI/LFM3-1.7B|main|into:LFM3-1.7B";
-const VISION_FILE = "qwen38-flash-next-vision.hgn";
-const VISION_PATH = `/models/${VISION_FILE}`;
+const QWEN38_VISION_FILE = "qwen38-flash-next-vision.hgn";
+const QWEN4_VISION_FILE = "qwen4-35b-a3b-vision.hgn";
 /** Stable OpenAI `model` id for clients; checkpoint switches stay behind this alias. */
 export const MODEL_ALIAS = "halogen";
 
@@ -38,20 +43,42 @@ export type ProfileDef = {
   label: string;
   download: string;
   checkpoint: string;
+  /**
+   * Value for HALOGEN_VISION_TOWER when vision is on.
+   * Qwen3.8 uses a path; Qwen4 uses the flag `1` (tower file beside checkpoint).
+   */
+  visionEnv: string;
   /** Spec lines without trailing newline; vision line may be omitted. */
   specs: (vision: boolean) => string[];
 };
 
 export const PROFILES: Record<ProfileId, ProfileDef> = {
+  PEONIST_QWEN4_HT4: {
+    id: "PEONIST_QWEN4_HT4",
+    label: "peonist Qwen4-35B-A3B HT4",
+    download: QWEN4_REPO,
+    checkpoint: "/models/qwen4-35b-a3b-ht4.hgn",
+    // Server expects the flag `1`; file must sit beside the checkpoint.
+    visionEnv: "1",
+    specs: (vision) => [
+      `${QWEN4_REPO}|main|qwen4-35b-a3b-ht4.hgn`,
+      `${QWEN4_REPO}|main|qwen4-35b-a3b-ht4-ngram.hgn`,
+      `${QWEN4_REPO}|main|qwen4-35b-a3b-drafter-v2.hgn`,
+      ...(vision ? [`${QWEN4_REPO}|main|${QWEN4_VISION_FILE}`] : []),
+      `${QWEN4_REPO}|main|include:tokenizer/*`,
+      LFM3_SPEC,
+    ],
+  },
   PEONIST_V2: {
     id: "PEONIST_V2",
     label: "peonist stock v2",
     download: PEONIST_REPO,
     checkpoint: "/models/qwen38-flash-next-v2.hgn",
+    visionEnv: `/models/${QWEN38_VISION_FILE}`,
     specs: (vision) => [
       `${PEONIST_REPO}|main|qwen38-flash-next-v2.hgn`,
       `${PEONIST_REPO}|main|qwen38-flash-next-ngram.hgn`,
-      ...(vision ? [`${PEONIST_REPO}|main|${VISION_FILE}`] : []),
+      ...(vision ? [`${PEONIST_REPO}|main|${QWEN38_VISION_FILE}`] : []),
       `${PEONIST_REPO}|main|include:tokenizer/*`,
       LFM3_SPEC,
     ],
@@ -61,10 +88,11 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     label: "peonist stock HT43",
     download: PEONIST_REPO,
     checkpoint: "/models/qwen38-flash-next-ht43.hgn",
+    visionEnv: `/models/${QWEN38_VISION_FILE}`,
     specs: (vision) => [
       `${PEONIST_REPO}|main|qwen38-flash-next-ht43.hgn`,
       `${PEONIST_REPO}|main|qwen38-flash-next-ngram.hgn`,
-      ...(vision ? [`${PEONIST_REPO}|main|${VISION_FILE}`] : []),
+      ...(vision ? [`${PEONIST_REPO}|main|${QWEN38_VISION_FILE}`] : []),
       `${PEONIST_REPO}|main|include:tokenizer/*`,
       LFM3_SPEC,
     ],
@@ -74,11 +102,12 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     label: "Quat3rnion v2 abliterated",
     download: QUAT_REPO,
     checkpoint: "/models/qwen38-flash-next-v2-abliterated.hgn",
+    visionEnv: `/models/${QWEN38_VISION_FILE}`,
     specs: (vision) => [
       `${QUAT_REPO}|main|qwen38-flash-next-v2-abliterated.hgn`,
       `${PEONIST_REPO}|${QUAT_NGRAM_REV}|qwen38-flash-next-ngram.hgn`,
       ...(vision
-        ? [`${PEONIST_REPO}|${QUAT_VISION_REV}|${VISION_FILE}`]
+        ? [`${PEONIST_REPO}|${QUAT_VISION_REV}|${QWEN38_VISION_FILE}`]
         : []),
       `${PEONIST_REPO}|${QUAT_VISION_REV}|include:tokenizer/*`,
       LFM3_SPEC,
@@ -89,11 +118,12 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
     label: "Quat3rnion HT43 abliterated",
     download: QUAT_REPO,
     checkpoint: "/models/qwen38-flash-next-ht43-abliterated.hgn",
+    visionEnv: `/models/${QWEN38_VISION_FILE}`,
     specs: (vision) => [
       `${QUAT_REPO}|main|qwen38-flash-next-ht43-abliterated.hgn`,
       `${PEONIST_REPO}|${QUAT_NGRAM_REV}|qwen38-flash-next-ngram.hgn`,
       ...(vision
-        ? [`${PEONIST_REPO}|${QUAT_VISION_REV}|${VISION_FILE}`]
+        ? [`${PEONIST_REPO}|${QUAT_VISION_REV}|${QWEN38_VISION_FILE}`]
         : []),
       `${PEONIST_REPO}|${QUAT_VISION_REV}|include:tokenizer/*`,
       LFM3_SPEC,
@@ -102,6 +132,7 @@ export const PROFILES: Record<ProfileId, ProfileDef> = {
 };
 
 export const PROFILE_ORDER: ProfileId[] = [
+  "PEONIST_QWEN4_HT4",
   "PEONIST_V2",
   "PEONIST_HT43",
   "QUAT_V2",
@@ -114,13 +145,16 @@ export function getProfile(id: ProfileId): ProfileDef {
 
 export function profileFromCheckpoint(checkpoint: string): ProfileId {
   const base = checkpoint.split("/").pop() ?? checkpoint;
+  if (base.includes("qwen4") || base.includes("35b-a3b")) {
+    return "PEONIST_QWEN4_HT4";
+  }
   if (base.includes("ht43-abliterated")) return "QUAT_HT43";
   if (base.includes("v2-abliterated") || base.includes("abliterated")) {
     return "QUAT_V2";
   }
   if (base.includes("ht43")) return "PEONIST_HT43";
   if (base.includes("v2") || base.includes("flash-next")) return "PEONIST_V2";
-  return "PEONIST_V2";
+  return "PEONIST_QWEN4_HT4";
 }
 
 /** Pool positions → row count (nearest whole native contexts, min 1). */
@@ -209,12 +243,13 @@ export async function writeHaloConfig(
   const specs = profile.specs(cfg.vision);
 
   text = setDownloadSpecs(text, specs);
+  text = setActiveValue(text, "HALOGEN_IMAGE_TAG", HALOGEN_IMAGE_TAG);
   text = setActiveValue(text, "HALOGEN_DOWNLOAD", profile.download);
   text = setActiveValue(text, "HALOGEN_CHECKPOINT", profile.checkpoint);
   text = setActiveValue(
     text,
     "HALOGEN_VISION_TOWER",
-    cfg.vision ? VISION_PATH : "",
+    cfg.vision ? profile.visionEnv : "",
   );
   text = setActiveValue(text, "HALOGEN_MODEL_ID", MODEL_ALIAS);
   // Picker owns Rows (pool), not YaRN context: always native per-request CTX.

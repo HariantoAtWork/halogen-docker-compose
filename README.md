@@ -28,12 +28,18 @@ Compose templates and `.env` are not committed (see `.gitignore`). Initialise on
 
 ```bash
 ./dc.sh init
-# edit .env if you want another model set (default is peonist stock v2)
+# edit .env if you want another model set (default is peonist Qwen4 HT4)
 ./dc.sh up
 # or: docker compose up -d
 ```
 
 First start can take a while (Hub download + checkpoint load). `./dc.sh up` waits until the API answers on port `8731`.
+
+Interactive profile picker (writes `.env`, optional download + restart):
+
+```bash
+./dc.sh halo
+```
 
 Optional Tailscale/tsdproxy override:
 
@@ -43,16 +49,19 @@ Optional Tailscale/tsdproxy override:
 
 ## Model sets
 
-Exactly **one** profile block in `.env` should be active (see `.env.example`):
+Exactly **one** profile block in `.env` should be active (see `.env.example`). Prefer `./dc.sh halo` over hand-editing.
 
 | Set | Description |
 |-----|-------------|
-| **A** | peonist stock v2 (default) |
-| **B** | peonist stock HT43 (smaller) |
-| **C** | Quat3rnion v2 abliterated (+ peonist companions) |
-| **D** | Quat3rnion HT43 abliterated (experimental) |
+| **A** | peonist Qwen4-35B-A3B HT4 (default; needs image `0.22+`, currently `0.23.4`) |
+| **B** | peonist Qwen3.8 Flash Next stock v2 |
+| **C** | peonist Qwen3.8 HT43 (smaller) |
+| **D** | Quat3rnion v2 abliterated (+ peonist companions) |
+| **E** | Quat3rnion HT43 abliterated (experimental) |
 
-To switch: comment out the active block, uncomment another, then:
+Qwen4 vision uses `HALOGEN_VISION_TOWER=1` (tower file beside the checkpoint). Qwen3.8 still uses a `/models/…-vision.hgn` path.
+
+To switch by hand: comment out the active block, uncomment another, then:
 
 ```bash
 ./dc.sh download && ./dc.sh restart
@@ -73,6 +82,7 @@ To switch: comment out the active block, uncomment another, then:
 | `down` | Stop the stack |
 | `build` | Build images (default: model-download) |
 | `config` | Print merged Compose config |
+| `halo` | Interactive profile / vision / rows / slots picker |
 
 Plain Compose works too: `docker compose up -d` runs `model-download`, then starts `halogen`.
 

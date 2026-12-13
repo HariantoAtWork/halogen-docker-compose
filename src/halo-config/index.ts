@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   getProfile,
+  HALOGEN_IMAGE_TAG,
   MODEL_ALIAS,
   NATIVE_CTX,
   parseHaloConfig,
@@ -65,7 +66,8 @@ function printHeader(cfg: HaloConfig): void {
   console.log("Halogen");
   console.log(`  Profile    ${profile.label}`);
   console.log(`  Model      ${MODEL_ALIAS} (stable alias)`);
-  console.log(`  Vision     ${cfg.vision ? "on" : "off"}`);
+  console.log(`  Image      ${HALOGEN_IMAGE_TAG}`);
+  console.log(`  Vision     ${cfg.vision ? `on (${profile.visionEnv})` : "off"}`);
   console.log(`  Context    ${NATIVE_CTX} native (fixed; YaRN = hand-edit)`);
   console.log(`  Rows       ${cfg.rows} × ${NATIVE_CTX}  (pool ${pool})`);
   console.log(`  Slots      ${cfg.slots} generating at once`);
