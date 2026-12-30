@@ -10,7 +10,7 @@ export const CTX_1M = 1048576;
 export const NATIVE_CTX = CTX_262K;
 
 /** Server image that serves Qwen4 HT4 and Qwen3.8 Flash Next. */
-export const HALOGEN_IMAGE_TAG = "0.23.4";
+export const HALOGEN_IMAGE_TAG = "0.27.0";
 
 export type ProfileId =
   | "PEONIST_QWEN4_HT4"
